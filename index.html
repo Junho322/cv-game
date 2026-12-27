@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CV valley</title>
-<meta name="claude:search" content="A playable CV in cozy pixel art. Walk a little character along dirt paths through a farm village, where each building or spot opens one part of a CV: about, education, work, skills, projects and contact. Also has a plain readable CV. Similar to a farming role-playing game, interactive resume or portfolio game.">
+<meta name="claude:search" content="A playable CV in cozy pixel art. Walk a little character along dirt paths through a farm village, where each building or spot opens one part of a CV: about, education, work, skills, projects, extracurricular activities and contact. Also has a plain readable CV. Similar to a farming role-playing game, interactive resume or portfolio game.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Nunito+Sans:wght@400;700&display=swap">
 <style>
 :root{color-scheme:light;--wood:#a4602c;--dark:#4a2412;--paper:#ffe6b0;--ink:#3d1f10;--gold:#ffc93c}
@@ -50,7 +50,7 @@ dialog form button{margin-top:9px}
 <body>
 <div id="game"><canvas id="view" tabindex="0" aria-label="Village map. Use the place buttons to visit each part of the CV."></canvas><div id="labels"></div></div>
 <header>
-  <div class="wood"><h1 id="who"></h1><p id="role"></p><p id="tip">Tap a place, or use the arrow keys. Sample CV details.</p></div>
+  <div class="wood"><h1 id="who"></h1><p id="role"></p><p id="tip">Tap a place, or use the arrow keys.</p></div>
   <button id="plain">Plain CV</button>
 </header>
 <button id="prompt" hidden></button>
@@ -60,7 +60,7 @@ dialog form button{margin-top:9px}
 <script>
 // ====================================================================
 //  YOUR CV. This is the only part you need to edit.
-//  Keep the "quotes" and the commas. Everything here is SAMPLE text.
+//  Keep the "quotes" and the commas.
 // ====================================================================
 const CV = {
   name: "Jun Ho Oh",
@@ -68,56 +68,71 @@ const CV = {
 
   about: {
     title: "About me",
-    text: "I'm a software engineer who likes building useful things that are also fun to use. I'm learning how to work with AI agents, one project at a time.",
+    text: "I'm a Software Engineering Co-op student at McGill University. I've interned in software development, test automation and iOS development. My current ambition is to learn to work with AI agents.",
   },
 
   education: {
     title: "Education",
     items: [
-      { name: "BSc Computer Science", where: "Sample University", when: "2022 to 2026",
-        points: ["Courses in algorithms, databases and web development", "Final project: a campus map app"] },
+      { name: "Bachelor of Engineering, Software Engineering", where: "McGill University, Montreal", when: "Aug 2023 to May 2027",
+        points: ["Co-op Program, Engineering Faculty"] },
+      { name: "Exchange Student", where: "The University of Hong Kong (HKU)", when: "Sept 2025 to Dec 2025",
+        points: ["Courses: Intro to Artificial Intelligence, Robotics, Database Management"] },
     ],
   },
 
   experience: {
     title: "Work experience",
     items: [
-      { name: "Software Engineering Intern", where: "Sample Company", when: "Summer 2025",
-        points: ["Built new pages for an internal web app", "Wrote tests for older code"] },
-      { name: "Computer Lab Assistant", where: "Sample University", when: "2023 to 2025",
-        points: ["Helped students find and fix bugs", "Kept the lab computers running"] },
+      { name: "Software Developer and Test Automation Developer Intern", where: "Intact, Montreal", when: "Jan 2026 to Aug 2026",
+        points: ["Developed component tests, raising service-level test coverage to 90%", "Automated tests with Katalon, reducing manual validation", "Worked with devs, BAs and the PO in an Agile team to clarify requirements"] },
+      { name: "iOS Software Developer Intern, Full Stack", where: "Facturation.net, Montreal", when: "May 2025 to Aug 2025",
+        points: ["Contributed to a Swift and SwiftUI app deployed to production for a doctor", "Built a history feature for medical billing using REST APIs and DTO mappers", "Worked in Agile with daily demos, pull requests and Git rebase"] },
     ],
   },
 
-  // level: 1 = Learning, 2 = Comfortable, 3 = Strong.
-  // Stronger skills grow into bigger crops in the garden!
+  // The first 12 skills are planted as crops in the garden.
   skills: {
     title: "Skills",
-    text: "Each crop in the garden is one skill. The bigger it is, the more practice it has had.",
+    text: "The crops in the garden are some of my skills. Here is the full list.",
     skills: [
-      { name: "Python", level: 3 }, { name: "JavaScript", level: 2 },
-      { name: "HTML and CSS", level: 3 }, { name: "Git", level: 2 },
-      { name: "SQL", level: 2 }, { name: "Testing", level: 1 },
-      { name: "AI agents", level: 1 }, { name: "Teamwork", level: 3 },
+      // Languages
+      { name: "Python" }, { name: "Java" }, { name: "JavaScript" }, { name: "C" },
+      { name: "Swift" }, { name: "Bash" }, { name: "Assembly" },
+      // Frameworks
+      { name: "Spring Boot" }, { name: "React" }, { name: "Vue" },
+      { name: "JUnit" }, { name: "SwiftUI" }, { name: "Katalon" },
+      // Other skills and tools
+      { name: "Git" }, { name: "Jira" }, { name: "Zephyr" }, { name: "Linux" },
+      { name: "PostgreSQL" }, { name: "Gradle" }, { name: "Hibernate" }, { name: "Vim" },
+      { name: "Proxyman" }, { name: "Postman" }, { name: "Insomnia" }, { name: "HTML/CSS" },
     ],
   },
 
   projects: {
     title: "Projects",
     items: [
-      { name: "CV valley", where: "HTML, CSS and JavaScript", when: "2026",
-        points: ["The game you are playing right now", "Pixel art drawn entirely with code"] },
-      { name: "Joke machine", where: "HTML, CSS and JavaScript", when: "2026",
-        points: ["A web page that tells a random joke"] },
+      { name: "Boardr", where: "Java, Spring Boot, PostgreSQL, Vue, HTML/CSS, JavaScript, Gradle, JUnit",
+        points: ["Developed a board game borrowing platform", "Created RESTful APIs with Spring Boot and used JPA for the database", "Built responsive Vue.js components like modals and data tables"] },
+    ],
+  },
+
+  activities: {
+    title: "Extracurricular activities",
+    items: [
+      { name: "Captain and Vice President of Events", where: "McGill Dragon Boat, Montreal", when: "Aug 2024 to Aug 2026",
+        points: ["Organized events for a team of over 70 members", "Ran team-bonding activities and collaborations with other schools", "Secured sponsorships, contributing to over $3000 in team funding"] },
+      { name: "Sponsorship Director and Project Manager", where: "McGill Chinese Student Society, Montreal", when: "Sept 2024 to April 2026",
+        points: ["Contacted local businesses to partner with the club", "Created sponsorship packages outlining events, benefits and requirements", "Led a Lunar New Year event for over 150 attendees"] },
     ],
   },
 
   contact: {
     title: "Contact",
-    text: "Leave a letter in the mailbox. I'd love to hear from you.",
+    text: "You can find me on GitHub and LinkedIn.",
     links: [
-      { name: "alex@example.com", url: "mailto:alex@example.com" },
-      { name: "github.com/example", url: "https://github.com/example" },
+      { name: "github.com/Junho322", url: "https://github.com/Junho322" },
+      { name: "linkedin.com/in/jun-ho-oh", url: "https://www.linkedin.com/in/jun-ho-oh/" },
     ],
   },
 };
@@ -140,12 +155,13 @@ const places = [
   { id: "experience", name: "Workshop", x: 37, y: 7,  w: 5, h: 4, door: [39, 11], top: 100 },
   { id: "skills",     name: "Garden",   x: 6,  y: 23, w: 8, h: 5, door: [15, 25], top: 100 },
   { id: "projects",   name: "Barn",     x: 36, y: 22, w: 5, h: 4, door: [38, 26], top: 100 },
+  { id: "activities", name: "Clubhouse", x: 30, y: 7, w: 5, h: 4, door: [32, 11], top: 100 },
   { id: "contact",    name: "Mailbox",  x: 26, y: 27, w: 1, h: 1, door: [25, 27], top: 34 },
 ];
 
 const road = (x1, y1, x2, y2) => area(Math.min(x1, x2) - 1, Math.min(y1, y2) - 1, Math.abs(x2 - x1) + 3, Math.abs(y2 - y1) + 3, (i, j) => tiles[at(i, j)] = PATH);
 road(24, 11, 24, 27); road(9, 12, 9, 18); road(9, 18, 39, 18); road(39, 12, 39, 18);
-road(16, 18, 16, 25); road(32, 18, 32, 27); road(32, 27, 38, 27);
+road(16, 18, 16, 25); road(32, 18, 32, 27); road(32, 27, 38, 27); road(32, 12, 32, 18);
 area(20, 15, 9, 6, (i, j) => tiles[at(i, j)] = STONE);
 area(0, 0, W, H, (i, j) => { if (((i - 24) / 8.5) ** 2 + ((j - 32) / 3.4) ** 2 < 1) { tiles[at(i, j)] = WATER; solid[at(i, j)] = 1; } });
 area(24, 28, 1, 4, (i, j) => solid[at(i, j)] = 0);          // the dock
@@ -274,6 +290,7 @@ const art = {
   education: building({ wall: ["#f1e3c2", "#c2a87e", "#fff6df"], roof: ["#2f4a7a", "#4670a8", "#79a5d2"], trim: "#4670a8", door: "#a4452c", bell: 1 }),
   experience: building({ wall: ["#b5a894", "#786b5c", "#a0927e"], roof: ["#8a4a16", "#c97722", "#f0a445"], trim: "#5c4a3a", door: "#6b4526", brick: 1, chimney: 1, gear: 1 }),
   projects: building({ wall: ["#c2453a", "#8a2a24", "#dc6350"], roof: ["#4a4048", "#6f626c", "#988a94"], trim: "#f4e2bd", barn: 1 }),
+  activities: building({ wall: ["#8fc4b4", "#5a8f82", "#b5dfd0"], roof: ["#4f2f6b", "#74499a", "#a077c4"], trim: "#f4e2bd", door: "#c74a3a" }),
 };
 const sign = make(20, 24, g => { R(g, "#4a2412", 8, 10, 5, 14); R(g, "#a4602c", 9, 10, 3, 13); R(g, "#4a2412", 0, 0, 20, 13); R(g, "#d59a5c", 1, 1, 18, 11); R(g, "#eec07f", 1, 1, 18, 2); R(g, "#4f963a", 9, 4, 2, 6); R(g, "#4f963a", 6, 4, 3, 2); R(g, "#4f963a", 11, 3, 3, 2); });
 const mail = make(20, 30, g => { R(g, "#4a2412", 7, 14, 6, 16); R(g, "#a4602c", 8, 14, 4, 15); R(g, "#1f2f55", 1, 2, 18, 14); R(g, "#3f6fc0", 2, 3, 16, 12); R(g, "#7ba6e6", 2, 3, 16, 3); R(g, "#1f2f55", 5, 8, 8, 5); R(g, "#fff6df", 6, 6, 7, 5); R(g, "#d9483b", 8, 8, 2, 2); R(g, "#d9483b", 17, 0, 2, 8); R(g, "#d9483b", 14, 0, 4, 4); });
@@ -313,7 +330,7 @@ const things = []; // each has a picture, a left x, and a bottom y
 const put = (img, x, y, extra) => things.push({ img, x: Math.round(x), y: Math.round(y), ...extra });
 for (const p of places) if (art[p.id]) put(art[p.id], p.x * T - 4, (p.y + p.h) * T + 2);
 put(mail, 26 * T - 2, 28 * T - 1); put(sign, 14 * T - 2, 25 * T);
-CV.skills.skills.slice(0, 16).forEach((s, n) => { const lv = Math.min(3, Math.max(1, s.level)) - 1; for (let i = 0; i < 2; i++) put(crops[n % 3][lv], (6 + (n % 4) * 2 + i) * T, (24 + Math.floor(n / 4) * 2) * T + 11); });
+CV.skills.skills.slice(0, 12).forEach((s, n) => { for (let i = 0; i < 2; i++) put(crops[n % 3][2], (6 + (n % 4) * 2 + i) * T, (24 + Math.floor(n / 4) * 2) * T + 11); });
 for (let i = 5; i < 15; i++) { put(fence, i * T, 22.9 * T); solid[at(i, 22)] = 1; put(fence, i * T, 28.9 * T); solid[at(i, 28)] = 1; }
 
 const roomy = (x, y) => { let ok = 1; area(x - 1, y - 2, 3, 4, (i, j) => { if (tiles[at(i, j)] || solid[at(i, j)]) ok = 0; });
@@ -375,7 +392,7 @@ const el = (tag, text, cls) => { const n = document.createElement(tag); if (text
 function section(id) {
   const c = CV[id], s = el("section"); s.append(el("h2", c.title)); if (c.text) s.append(el("p", c.text));
   for (const i of c.items || []) { s.append(el("h3", i.name), el("p", [i.where, i.when].filter(Boolean).join(", "), "meta")); const u = el("ul"); for (const p of i.points || []) u.append(el("li", p)); s.append(u); }
-  if (c.skills) { const u = el("ul", "", "skills"); for (const k of c.skills) { const li = el("li"); li.append(el("b", k.name), ["", "Learning", "Comfortable", "Strong"][k.level] || ""); u.append(li); } s.append(u); }
+  if (c.skills) { const u = el("ul", "", "skills"); for (const k of c.skills) { const li = el("li"); li.append(el("b", k.name)); u.append(li); } s.append(u); }
   for (const l of c.links || []) { const p = el("p"), a = el("a", l.name); a.href = l.url; a.target = "_blank"; a.rel = "noopener"; p.append(a); s.append(p); }
   return s;
 }
