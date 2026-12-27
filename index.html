@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CV valley</title>
+<meta name="claude:search" content="A playable CV in cozy pixel art. Walk a little character along dirt paths through a farm village, where each building or spot opens one part of a CV: about, education, work, skills, projects and contact. Also has a plain readable CV. Similar to a farming role-playing game, interactive resume or portfolio game.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Nunito+Sans:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light;--wood:#a4602c;--dark:#4a2412;--paper:#ffe6b0;--ink:#3d1f10;--gold:#ffc93c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#3c7a3a;color:var(--ink);font:16px/1.55 "Nunito Sans",sans-serif;overflow:hidden}
+h1,h2,h3,button,.label{font-family:"Pixelify Sans",monospace}
+button{font-size:17px;color:var(--ink);background:var(--paper);border:3px solid var(--dark);box-shadow:inset 0 -4px #e0ab62;min-height:44px;padding:4px 12px;cursor:pointer}
+button:hover{background:#fff3d2}
+button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#game{position:fixed;inset:0;overflow:hidden}
+canvas{display:block;image-rendering:pixelated;touch-action:manipulation;cursor:pointer}
+.wood{background:var(--wood);border:4px solid var(--dark);box-shadow:inset 0 0 0 3px #d18a45}
+header{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;pointer-events:none}
+header>*{pointer-events:auto}#plain{flex:none}
+header .wood{padding:8px 16px 10px;color:#fff3d2}
+h1{font-size:26px;line-height:1.05;margin:0}
+header p{margin:2px 0 0;font-size:14px;line-height:1.3}
+nav{position:fixed;bottom:12px;left:0;right:0;display:flex;gap:6px;overflow-x:auto;padding:4px 12px}
+nav button{flex:none}
+nav button:first-child{margin-left:auto}nav button:last-child{margin-right:auto}
+nav .seen::after{content:"";display:inline-block;width:9px;height:9px;margin-left:8px;background:#3f9a3f;border:2px solid var(--dark)}
+.label{position:absolute;left:0;top:0;min-height:0;padding:1px 9px 4px;font-size:16px;white-space:nowrap;color:#fff3d2;background:var(--wood);box-shadow:none}
+.label:hover{background:#bd7437}
+#prompt{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:var(--gold);font-size:19px;white-space:nowrap}
+#prompt[hidden]{display:none}
+dialog{width:min(620px,calc(100vw - 24px));max-height:min(80vh,720px);padding:0;color:var(--ink);background:var(--paper);border:5px solid var(--dark);box-shadow:inset 0 0 0 5px var(--wood),0 8px 0 #0004;overflow:auto}
+dialog::backdrop{background:#1c2b1a99}
+dialog form{position:sticky;top:5px;height:0;text-align:right;padding-right:14px}
+dialog form button{margin-top:9px}
+#page{padding:22px 26px 28px}
+#page h2{font-size:32px;line-height:1.05;margin:0 90px 10px 0}
+#page section+section{margin-top:30px}
+#page h3{font-size:21px;line-height:1.2;margin:18px 0 0}
+#page p{margin:4px 0}#page ul{margin:6px 0;padding-left:20px}
+#page .meta{font-weight:700;color:#8a3f12}
+#page .skills{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+#page .skills li{background:#ffd98c;padding:6px 10px}#page .skills b{display:block}
+#page a{color:#1f5c96;font-weight:700;overflow-wrap:anywhere}
+@media(max-width:560px){h1{font-size:21px}header .wood{padding:6px 10px 8px}header p{font-size:13px}#page{padding:18px 18px 24px}}
+</style>
+</head>
+<body>
+<div id="game"><canvas id="view" tabindex="0" aria-label="Village map. Use the place buttons to visit each part of the CV."></canvas><div id="labels"></div></div>
+<header>
+  <div class="wood"><h1 id="who"></h1><p id="role"></p><p id="tip">Tap a place, or use the arrow keys. Sample CV details.</p></div>
+  <button id="plain">Plain CV</button>
+</header>
+<button id="prompt" hidden></button>
+<nav id="nav" aria-label="Places"></nav>
+<dialog id="box" aria-label="CV details"><form method="dialog"><button id="close">Close</button></form><div id="page"></div></dialog>
+
+<script>
+// ====================================================================
+//  YOUR CV. This is the only part you need to edit.
+//  Keep the "quotes" and the commas. Everything here is SAMPLE text.
+// ====================================================================
+const CV = {
+  name: "Alex Morgan",
+  role: "Junior software engineer",
+
+  about: {
+    title: "About me",
+    text: "I'm a software engineer who likes building useful things that are also fun to use. I'm learning how to work with AI agents, one project at a time.",
+  },
+
+  education: {
+    title: "Education",
+    items: [
+      { name: "BSc Computer Science", where: "Sample University", when: "2022 to 2026",
+        points: ["Courses in algorithms, databases and web development", "Final project: a campus map app"] },
+    ],
+  },
+
+  experience: {
+    title: "Work experience",
+    items: [
+      { name: "Software Engineering Intern", where: "Sample Company", when: "Summer 2025",
+        points: ["Built new pages for an internal web app", "Wrote tests for older code"] },
+      { name: "Computer Lab Assistant", where: "Sample University", when: "2023 to 2025",
+        points: ["Helped students find and fix bugs", "Kept the lab computers running"] },
+    ],
+  },
+
+  // level: 1 = Learning, 2 = Comfortable, 3 = Strong.
+  // Stronger skills grow into bigger crops in the garden!
+  skills: {
+    title: "Skills",
+    text: "Each crop in the garden is one skill. The bigger it is, the more practice it has had.",
+    skills: [
+      { name: "Python", level: 3 }, { name: "JavaScript", level: 2 },
+      { name: "HTML and CSS", level: 3 }, { name: "Git", level: 2 },
+      { name: "SQL", level: 2 }, { name: "Testing", level: 1 },
+      { name: "AI agents", level: 1 }, { name: "Teamwork", level: 3 },
+    ],
+  },
+
+  projects: {
+    title: "Projects",
+    items: [
+      { name: "CV valley", where: "HTML, CSS and JavaScript", when: "2026",
+        points: ["The game you are playing right now", "Pixel art drawn entirely with code"] },
+      { name: "Joke machine", where: "HTML, CSS and JavaScript", when: "2026",
+        points: ["A web page that tells a random joke"] },
+    ],
+  },
+
+  contact: {
+    title: "Contact",
+    text: "Leave a letter in the mailbox. I'd love to hear from you.",
+    links: [
+      { name: "alex@example.com", url: "mailto:alex@example.com" },
+      { name: "github.com/example", url: "https://github.com/example" },
+    ],
+  },
+};
+</script>
+
+<script>
+{
+// ============================ 1. THE MAP ============================
+// The world is a grid of squares called tiles. Each is 16 pixels wide.
+const T = 16, W = 48, H = 38;
+const GRASS = 0, PATH = 1, STONE = 2, WATER = 3, SOIL = 4;
+const tiles = new Uint8Array(W * H), solid = new Uint8Array(W * H);
+const at = (x, y) => y * W + x;
+const area = (x, y, w, h, f) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (i >= 0 && j >= 0 && i < W && j < H) f(i, j); };
+
+// Where each CV section lives. door = the tile you stand on to read it.
+const places = [
+  { id: "about",      name: "Home",     x: 22, y: 6,  w: 5, h: 4, door: [24, 10], top: 100 },
+  { id: "education",  name: "School",   x: 7,  y: 7,  w: 5, h: 4, door: [9, 11],  top: 110 },
+  { id: "experience", name: "Workshop", x: 37, y: 7,  w: 5, h: 4, door: [39, 11], top: 100 },
+  { id: "skills",     name: "Garden",   x: 6,  y: 23, w: 8, h: 5, door: [15, 25], top: 100 },
+  { id: "projects",   name: "Barn",     x: 36, y: 22, w: 5, h: 4, door: [38, 26], top: 100 },
+  { id: "contact",    name: "Mailbox",  x: 26, y: 27, w: 1, h: 1, door: [25, 27], top: 34 },
+];
+
+const road = (x1, y1, x2, y2) => area(Math.min(x1, x2) - 1, Math.min(y1, y2) - 1, Math.abs(x2 - x1) + 3, Math.abs(y2 - y1) + 3, (i, j) => tiles[at(i, j)] = PATH);
+road(24, 11, 24, 27); road(9, 12, 9, 18); road(9, 18, 39, 18); road(39, 12, 39, 18);
+road(16, 18, 16, 25); road(32, 18, 32, 27); road(32, 27, 38, 27);
+area(20, 15, 9, 6, (i, j) => tiles[at(i, j)] = STONE);
+area(0, 0, W, H, (i, j) => { if (((i - 24) / 8.5) ** 2 + ((j - 32) / 3.4) ** 2 < 1) { tiles[at(i, j)] = WATER; solid[at(i, j)] = 1; } });
+area(24, 28, 1, 4, (i, j) => solid[at(i, j)] = 0);          // the dock
+for (const p of places) area(p.x, p.y, p.w, p.h, (i, j) => solid[at(i, j)] = 1);
+area(6, 23, 8, 5, (i, j) => tiles[at(i, j)] = SOIL);
+area(23, 17, 3, 2, (i, j) => solid[at(i, j)] = 1);          // the fountain
+solid[at(14, 24)] = 1;                                       // garden sign
+
+// ======================= 2. DRAWING THE ART =========================
+// Every picture is made of little rectangles, so there are no image files.
+let seed = 7;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const hash = (x, y) => { let n = Math.imul(x, 374761393) + Math.imul(y, 668265263); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+const smooth = (x, y) => { const a = Math.floor(x), b = Math.floor(y); let u = x - a, v = y - b; u *= u * (3 - 2 * u); v *= v * (3 - 2 * v);
+  return (hash(a, b) * (1 - u) + hash(a + 1, b) * u) * (1 - v) + (hash(a, b + 1) * (1 - u) + hash(a + 1, b + 1) * u) * v; };
+const make = (w, h, f) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); f(g, w, h); return c; };
+const R = (g, c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+const oval = (g, c, x, y, rx, ry) => { for (let j = -Math.floor(ry); j <= ry; j++) { const k = Math.round(rx * Math.sqrt(Math.max(0, 1 - (j / ry) ** 2))); R(g, c, x - k, y + j, k * 2, 1); } };
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+
+// The ground: every pixel looks up its tile, with a wobble so edges look natural
+const ground = make(W * T, H * T, (g, w, h) => {
+  const img = g.createImageData(w, h), d = img.data, C = {};
+  const col = k => C[k] || (C[k] = rgb(k));
+  const kind = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const ox = (smooth(x / 7, y / 7) - .5) * 11, oy = (smooth(x / 7 + 90, y / 7) - .5) * 11;
+    const i = Math.min(W - 1, Math.max(0, Math.floor((x + ox) / T))), j = Math.min(H - 1, Math.max(0, Math.floor((y + oy) / T)));
+    let k = tiles[at(i, j)]; const raw = tiles[at(x >> 4, y >> 4)];
+    if (k === SOIL || raw === SOIL) k = raw === SOIL ? SOIL : GRASS;
+    if (k === STONE || raw === STONE) k = raw === STONE ? STONE : (k === STONE ? GRASS : k);
+    kind[y * w + x] = k;
+  }
+  const K = (x, y) => kind[Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x))];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const k = K(x, y), n = hash(x, y), m = smooth(x / 38, y / 38); let c;
+    if (k === GRASS) {
+      c = m > .62 ? "#7cc04a" : m > .34 ? "#6fb544" : "#62a940";
+      const cell = hash(x >> 2, (y >> 2) + 500);
+      if (cell > .9) { const u = x & 3, v = y & 3; if ((u === 0 && v > 0) || (u === 2 && v > 1)) c = "#4f963a"; else if (u === 1 && v === 1) c = "#95d25a"; }
+      if (K(x, y - 1) !== GRASS) c = "#4c8f38";
+    } else if (k === PATH) {
+      c = n > .95 ? "#b98246" : n < .04 ? "#efcb8c" : m > .5 ? "#deb06c" : "#d6a560";
+      if (K(x, y - 1) === GRASS || K(x, y - 2) === GRASS) c = "#a87238"; else if (K(x - 1, y) === GRASS || K(x + 1, y) === GRASS) c = "#bd8848";
+      const s = hash((x >> 3) + 40, y >> 3); if (s > .965) { const u = x & 7, v = y & 7; if (u > 1 && u < 6 && v > 2 && v < 6) c = v === 5 ? "#8a745c" : v === 3 ? "#d8cbb2" : "#b7a58b"; }
+    } else if (k === STONE) {
+      const row = y >> 3, u = (x + (row & 1) * 6) % 12, v = y & 7, s = hash(Math.floor((x + (row & 1) * 6) / 12), row + 77);
+      c = s > .66 ? "#c9bda6" : s > .33 ? "#bcae97" : "#b0a28d";
+      if (u === 0 || v === 7) c = "#857767"; else if (v === 0) c = "#ded4bf";
+    } else if (k === WATER) {
+      c = "#3f93c9"; let up = 9; for (let q = 1; q < 9; q++) if (K(x, y - q) !== WATER) { up = q; break; }
+      if (up < 5) c = up === 1 ? "#6b4526" : "#8f6035"; else if (up < 7) c = "#2f73a8"; else if (up < 9) c = "#a9e0ee";
+      else if (K(x - 2, y) !== WATER || K(x + 2, y) !== WATER || K(x, y + 2) !== WATER) c = "#a9e0ee"; else if (m > .5) c = "#4aa3d6";
+    } else {
+      const v = y & 15; c = v < 3 ? "#6b3f22" : v > 12 ? "#7a4a28" : n > .9 ? "#a86c3e" : "#925a32";
+    }
+    const p = col(c), q = (y * w + x) * 4; d[q] = p[0]; d[q + 1] = p[1]; d[q + 2] = p[2]; d[q + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  // the dock
+  R(g, "#5a3218", 23 * T + 12, 28 * T, 24, 4 * T + 4);
+  for (let y = 28 * T; y < 32 * T; y += 6) { R(g, "#b97a42", 23 * T + 13, y, 22, 5); R(g, "#d59a5c", 23 * T + 13, y, 22, 1); }
+  // flowers
+  for (let n = 0; n < 230; n++) {
+    const x = Math.floor(rnd() * (w - 8)) + 4, y = Math.floor(rnd() * (h - 8)) + 4;
+    if (K(x, y) || K(x + 4, y + 4) || K(x - 3, y - 3)) continue;
+    const c = ["#ffffff", "#ffd84a", "#ff8fb5", "#b79bff"][n % 4];
+    R(g, "#3f7f30", x, y + 2, 1, 3); R(g, c, x - 1, y, 3, 1); R(g, c, x, y - 1, 1, 3); R(g, "#f39a2b", x, y, 1, 1);
+  }
+});
+
+// Trees: overlapping circles, lit from the top left
+const leafy = (w, h, circles, shades, trunk) => make(w, h, g => {
+  const inn = (x, y) => circles.some(c => (x - c[0]) ** 2 + (y - c[1]) ** 2 <= c[2] ** 2);
+  if (trunk) { const x = w / 2 - 4; R(g, "#4a2814", x - 1, h - 28, 10, 27); R(g, "#8a5228", x, h - 28, 8, 26); R(g, "#b0713a", x + 1, h - 28, 2, 26); R(g, "#4a2814", x, h - 28, 8, 7); R(g, "#4a2814", x - 3, h - 3, 14, 2); }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (inn(x, y)) {
+    let best = -9; for (const c of circles) { const dx = (x - c[0]) / c[2], dy = (y - c[1]) / c[2]; if (dx * dx + dy * dy <= 1) best = Math.max(best, -dx * .5 - dy * .85); }
+    best += (hash(x >> 1, y >> 1) - .5) * .55;
+    const edge = !inn(x - 1, y) || !inn(x + 1, y) || !inn(x, y - 1) || !inn(x, y + 1);
+    R(g, edge ? shades[0] : best > .5 ? shades[4] : best > .1 ? shades[3] : best > -.35 ? shades[2] : shades[1], x, y, 1, 1);
+  }
+});
+const oak = [[12, 24, 10], [24, 27, 12], [36, 24, 10], [17, 12, 10], [30, 12, 11], [24, 18, 12]];
+const trees = [
+  leafy(48, 56, oak, ["#1d4a2a", "#2a6a32", "#3a8739", "#55a640", "#86cb4f"], 1),
+  leafy(48, 56, oak, ["#1f4d3a", "#23684a", "#2f8554", "#48a35d", "#79c96d"], 1),
+  leafy(48, 56, oak, ["#7a2f4c", "#b4527a", "#dc7ba0", "#f3a5bf", "#ffd3de"], 1),
+  make(34, 60, g => { R(g, "#4a2814", 13, 46, 8, 13); R(g, "#8a5228", 14, 46, 5, 12);
+    for (let l = 0; l < 4; l++) for (let j = 0; j < 17; j++) { const k = Math.round(2 + j * (.42 + l * .11)), y = l * 10 + j + 1;
+      R(g, "#173f35", 17 - k - 1, y, k * 2 + 2, 1); R(g, j > 12 ? "#1f5a45" : "#2c7a52", 17 - k, y, k * 2, 1); R(g, "#4fa067", 17 - k + 1, y, Math.max(1, k - 3), j > 12 ? 0 : 1); } }),
+];
+const bush = leafy(22, 18, [[7, 10, 6], [14, 10, 6], [11, 7, 6]], ["#1d4a2a", "#2a6a32", "#3a8739", "#55a640", "#86cb4f"], 0);
+
+const windowAt = (g, x, y) => { R(g, "#4a2412", x - 2, y - 2, 14, 14); R(g, "#f4e2bd", x - 1, y - 1, 12, 12); R(g, "#5aa9cf", x, y, 10, 10); R(g, "#a8e0f0", x, y, 5, 4); R(g, "#f4e2bd", x + 4, y, 2, 10); R(g, "#f4e2bd", x, y + 4, 10, 2);
+  R(g, "#4a2412", x - 3, y + 12, 16, 5); R(g, "#a4602c", x - 2, y + 12, 14, 4); for (let i = 0; i < 5; i++) { R(g, "#4f963a", x - 2 + i * 3, y + 10, 2, 3); R(g, ["#ff6b6b", "#ffd84a", "#ff8fb5"][i % 3], x - 2 + i * 3, y + 9, 2, 2); } };
+const doorAt = (g, c, x, y) => { R(g, "#3a1c0e", x - 2, y - 2, 18, 26); R(g, c, x, y, 14, 24); R(g, "#ffffff30", x, y, 14, 2); for (let i = 4; i < 14; i += 5) R(g, "#00000030", x + i, y, 1, 24); R(g, "#ffd84a", x + 10, y + 13, 2, 2); R(g, "#8c8070", x - 4, y + 24, 22, 4); R(g, "#c9bda6", x - 4, y + 24, 22, 2); };
+
+// One recipe makes all four buildings, with different colours and extras
+function building(o) {
+  const w = 88, h = 116, by = h - 4;
+  return make(w, h, g => {
+    if (o.chimney) { R(g, "#3f342e", 62, 22, 13, 30); R(g, "#9a8a7c", 63, 23, 11, 28); R(g, "#c4b5a5", 63, 23, 3, 28); R(g, "#6d6057", 61, 21, 15, 4); for (let i = 0; i < 4; i++) R(g, "#6d6057", 63 + (i % 2) * 4, 29 + i * 5, 6, 1); }
+    // walls
+    R(g, "#3a1c0e", 7, 66, 74, by - 66 + 1); R(g, o.wall[1], 8, 66, 72, by - 66);
+    if (o.brick) for (let y = 66; y < by; y += 6) for (let x = 8; x < 80; x += 12) { const s = ((y / 6) & 1) * 6, a = Math.min(x + s, 79), b = Math.min(11, 80 - a); R(g, hash(x, y) > .5 ? o.wall[0] : o.wall[2], a, y, b, 5); }
+    else for (let y = 66; y < by; y += 6) { R(g, o.wall[0], 8, y, 72, 4); R(g, o.wall[2], 8, y, 72, 1); }
+    R(g, "#00000038", 8, 66, 72, 5); R(g, "#8c8070", 6, by - 3, 76, 5); R(g, "#b8aa94", 6, by - 3, 76, 2);
+    R(g, o.trim, 8, 66, 4, by - 69); R(g, o.trim, 76, 66, 4, by - 69);
+    // roof
+    for (let j = 0; j < 40; j++) { const inn = Math.max(0, Math.round(o.barn ? (j < 15 ? 27 - j : 12 - (j - 15) * .48) : 15 - j * .4)), y = 30 + j, x = 1 + inn, len = w - 2 - inn * 2, r = Math.floor(j / 5);
+      R(g, "#2f1510", x - 1, y, len + 2, 1); R(g, j % 5 === 4 ? o.roof[0] : j % 5 === 0 ? o.roof[2] : o.roof[1], x, y, len, 1);
+      if (j % 5 < 4) for (let q = x + ((r % 2) * 4) + 3; q < x + len; q += 8) R(g, o.roof[0], q, y, 1, 1); }
+    R(g, "#2f1510", 1 + (o.barn ? 26 : 14), 28, w - 2 - (o.barn ? 52 : 28), 3); R(g, o.roof[2], 2 + (o.barn ? 26 : 14), 29, w - 4 - (o.barn ? 52 : 28), 2);
+    R(g, "#2f1510", 0, 70, w, 2);
+    if (o.barn) {
+      R(g, "#3a1c0e", 26, 78, 36, 35); R(g, "#f4e2bd", 27, 79, 34, 34); for (const x of [29, 45]) { R(g, "#9c2f28", x, 81, 14, 32); for (let i = 0; i < 28; i++) { const u = Math.floor(i / 2); R(g, "#f4e2bd", x + u, 83 + i, 2, 2); R(g, "#f4e2bd", x + 12 - u, 83 + i, 2, 2); } }
+      R(g, "#3a1c0e", 35, 40, 18, 18); R(g, "#f4e2bd", 36, 41, 16, 16); R(g, "#4b2a18", 38, 43, 12, 12); R(g, "#ffd05a", 38, 50, 12, 5); R(g, "#e6a52f", 40, 48, 8, 3);
+    } else { doorAt(g, o.door, 37, by - 27); windowAt(g, 18, 80); windowAt(g, 60, 80); }
+    if (o.bell) { R(g, "#2f1510", 32, 12, 24, 26); R(g, "#f1e3c2", 33, 13, 22, 24); R(g, "#4b2a18", 38, 17, 12, 15); R(g, "#ffd05a", 41, 20, 6, 7); R(g, "#ffd05a", 40, 26, 8, 2); R(g, "#b87a1c", 43, 28, 2, 2);
+      for (let j = 0; j < 12; j++) { R(g, "#2f1510", 43 - j * 1.2 | 0, 1 + j, 2 + (j * 1.2 | 0) * 2, 1); R(g, o.roof[j % 4 ? 1 : 0], 44 - j * 1.2 | 0, 1 + j, (j * 1.2 | 0) * 2, 1); } }
+    if (o.gear) { R(g, "#2f1510", 33, 40, 22, 22); R(g, "#ffd98c", 34, 41, 20, 20); oval(g, "#5b5f6b", 44, 51, 6, 6); for (const [a, b] of [[42, 43], [42, 56], [36, 49], [49, 49]]) R(g, "#5b5f6b", a, b, 4, 4); oval(g, "#ffd98c", 44, 51, 2, 2); }
+  });
+}
+const art = {
+  about: building({ wall: ["#e9b872", "#a86c3a", "#f6d293"], roof: ["#8f2f2a", "#c74a3a", "#ea7a55"], trim: "#7a431f", door: "#3f7d8c", chimney: 1 }),
+  education: building({ wall: ["#f1e3c2", "#c2a87e", "#fff6df"], roof: ["#2f4a7a", "#4670a8", "#79a5d2"], trim: "#4670a8", door: "#a4452c", bell: 1 }),
+  experience: building({ wall: ["#b5a894", "#786b5c", "#a0927e"], roof: ["#8a4a16", "#c97722", "#f0a445"], trim: "#5c4a3a", door: "#6b4526", brick: 1, chimney: 1, gear: 1 }),
+  projects: building({ wall: ["#c2453a", "#8a2a24", "#dc6350"], roof: ["#4a4048", "#6f626c", "#988a94"], trim: "#f4e2bd", barn: 1 }),
+};
+const sign = make(20, 24, g => { R(g, "#4a2412", 8, 10, 5, 14); R(g, "#a4602c", 9, 10, 3, 13); R(g, "#4a2412", 0, 0, 20, 13); R(g, "#d59a5c", 1, 1, 18, 11); R(g, "#eec07f", 1, 1, 18, 2); R(g, "#4f963a", 9, 4, 2, 6); R(g, "#4f963a", 6, 4, 3, 2); R(g, "#4f963a", 11, 3, 3, 2); });
+const mail = make(20, 30, g => { R(g, "#4a2412", 7, 14, 6, 16); R(g, "#a4602c", 8, 14, 4, 15); R(g, "#1f2f55", 1, 2, 18, 14); R(g, "#3f6fc0", 2, 3, 16, 12); R(g, "#7ba6e6", 2, 3, 16, 3); R(g, "#1f2f55", 5, 8, 8, 5); R(g, "#fff6df", 6, 6, 7, 5); R(g, "#d9483b", 8, 8, 2, 2); R(g, "#d9483b", 17, 0, 2, 8); R(g, "#d9483b", 14, 0, 4, 4); });
+const fence = make(16, 14, g => { for (const x of [1, 10]) { R(g, "#4a2412", x, 0, 5, 14); R(g, "#b97a42", x + 1, 1, 3, 12); R(g, "#d59a5c", x + 1, 1, 1, 12); } for (const y of [3, 8]) { R(g, "#4a2412", 0, y, 16, 4); R(g, "#c98a4e", 0, y + 1, 16, 2); } });
+const crop = (lv, c) => make(16, 26, g => {
+  const leaf = "#3a8739", lit = "#86cb4f"; oval(g, "#5d3519", 8, 24, 6, 2);
+  if (lv === 1) { R(g, leaf, 7, 19, 2, 5); R(g, lit, 4, 18, 3, 2); R(g, leaf, 9, 17, 3, 2); return; }
+  if (lv === 2) { R(g, leaf, 7, 12, 2, 12); for (const [x, y] of [[3, 14], [9, 12], [3, 19], [9, 18]]) { R(g, leaf, x, y, 5, 3); R(g, lit, x, y, 4, 1); } return; }
+  R(g, "#1d4a2a", 2, 5, 13, 18); R(g, leaf, 3, 6, 11, 16); R(g, lit, 4, 6, 4, 3); R(g, lit, 9, 12, 4, 2);
+  for (const [x, y] of [[3, 10], [9, 7], [8, 15], [4, 17]]) { R(g, "#5a1c14", x - 1, y - 1, 6, 6); R(g, c, x, y, 4, 4); R(g, "#ffffffb0", x, y, 1, 1); }
+});
+const crops = ["#e8483a", "#ffb52e", "#8f5bd0"].map(c => [1, 2, 3].map(l => crop(l, c)));
+
+// The hero, drawn fresh for each direction and walking step
+function hero(dir, step) {
+  return make(16, 26, g => {
+    const o = "#3a1c14", skin = "#f5c79a", shade = "#d99a6c", hair = "#6e3b1e", hi = "#99582c", coat = "#2f8f86", coat2 = "#1f6b66", pants = "#3d4a86", scarf = "#ffc93c";
+    const b = step ? 1 : 0, l = step === 1 ? 2 : 0, r = step === 2 ? 2 : 0, side = dir === "left" || dir === "right";
+    R(g, o, 4, 19, 4, 6 - l); R(g, pants, 5, 19, 3, 4 - l); R(g, "#7a431f", 5, 23 - l, 3, 2);
+    R(g, o, 8, 19, 4, 6 - r); R(g, pants, 8, 19, 3, 4 - r); R(g, "#7a431f", 8, 23 - r, 3, 2);
+    R(g, o, 2, 12 - b, 12, 8); R(g, coat, 4, 13 - b, 8, 6); R(g, coat2, 4, 17 - b, 8, 2);
+    if (side) { R(g, coat2, 6, 14 - b, 4, 4); R(g, skin, 6 + (l ? 2 : r ? -2 : 0), 17 - b, 3, 2); } else { R(g, coat2, 3, 13 - b, 1, 4); R(g, coat2, 12, 13 - b, 1, 4); R(g, skin, 3, 16 - b + (l ? -1 : 0), 1, 2); R(g, skin, 12, 16 - b + (r ? -1 : 0), 1, 2); }
+    R(g, o, 2, 2 - b, 12, 10); R(g, o, 3, 1 - b, 10, 12); R(g, skin, 3, 4 - b, 10, 7); R(g, shade, 3, 10 - b, 10, 1);
+    R(g, hair, 3, 2 - b, 10, 4); R(g, hi, 5, 2 - b, 5, 1);
+    if (dir === "up") { R(g, hair, 3, 3 - b, 10, 7); R(g, hi, 5, 4 - b, 1, 4); }
+    else if (side) { R(g, hair, 3, 4 - b, 4, 5); R(g, o, 10, 7 - b, 1, 2); R(g, "#ee9a80", 9, 9 - b, 2, 1); }
+    else { R(g, hair, 3, 5 - b, 1, 3); R(g, hair, 12, 5 - b, 1, 3); R(g, o, 5, 7 - b, 1, 2); R(g, o, 10, 7 - b, 1, 2); R(g, "#ee9a80", 4, 9 - b, 2, 1); R(g, "#ee9a80", 10, 9 - b, 2, 1); }
+    R(g, scarf, 4, 12 - b, 8, 2); if (dir === "up") R(g, "#e09a1f", 6, 13 - b, 2, 4);
+  });
+}
+const flip = c => make(c.width, c.height, g => { g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(c, 0, 0); });
+const look = {}; for (const d of ["up", "down", "right"]) look[d] = [0, 1, 2].map(s => hero(d, s)); look.left = look.right.map(flip);
+const henR = make(14, 13, g => { R(g, "#5a3a28", 1, 3, 11, 8); R(g, "#fff6df", 2, 4, 8, 6); R(g, "#5a3a28", 7, 0, 6, 8); R(g, "#fff6df", 8, 1, 4, 6); R(g, "#e2cfa8", 3, 8, 6, 2); R(g, "#d9483b", 8, 0, 3, 1); R(g, "#d9483b", 11, 5, 1, 2); R(g, "#ffb52e", 12, 3, 2, 2); R(g, "#3a1c14", 10, 2, 1, 2); R(g, "#e08a1f", 4, 11, 1, 2); R(g, "#e08a1f", 7, 11, 1, 2); }), henL = flip(henR);
+
+// ==================== 3. PUT THINGS IN THE WORLD ====================
+const things = []; // each has a picture, a left x, and a bottom y
+const put = (img, x, y, extra) => things.push({ img, x: Math.round(x), y: Math.round(y), ...extra });
+for (const p of places) if (art[p.id]) put(art[p.id], p.x * T - 4, (p.y + p.h) * T + 2);
+put(mail, 26 * T - 2, 28 * T - 1); put(sign, 14 * T - 2, 25 * T);
+CV.skills.skills.slice(0, 16).forEach((s, n) => { const lv = Math.min(3, Math.max(1, s.level)) - 1; for (let i = 0; i < 2; i++) put(crops[n % 3][lv], (6 + (n % 4) * 2 + i) * T, (24 + Math.floor(n / 4) * 2) * T + 11); });
+for (let i = 5; i < 15; i++) { put(fence, i * T, 22.9 * T); solid[at(i, 22)] = 1; put(fence, i * T, 28.9 * T); solid[at(i, 28)] = 1; }
+
+const roomy = (x, y) => { let ok = 1; area(x - 1, y - 2, 3, 4, (i, j) => { if (tiles[at(i, j)] || solid[at(i, j)]) ok = 0; });
+  for (const p of places) if (x > p.x - 3 && x < p.x + p.w + 2 && y > p.y - 4 && y < p.y + p.h + 4) ok = 0; return ok; };
+const plant = (x, y) => { const k = rnd(), t = trees[k > .9 ? 2 : k > .62 ? 3 : k > .3 ? 1 : 0]; put(t, x * T + 8 - t.width / 2 + rnd() * 4 - 2, y * T + 15, { tree: 1 }); solid[at(x, y)] = 1; };
+for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  const edge = x < 3 || y < 3 || x > W - 4 || y > H - 3;
+  if (edge) { solid[at(x, y)] = 1; if ((x + y * 3) % 2 === 0 && rnd() > .15 && !tiles[at(x, y)]) plant(x, y); }
+  else if (rnd() > .86 && roomy(x, y)) plant(x, y);
+  else if (rnd() > .955 && roomy(x, y)) { put(bush, x * T - 3, y * T + 15); solid[at(x, y)] = 1; }
+}
+const hens = [[29, 23], [35, 28.6], [18, 21.5]].map(([x, y]) => ({ x: x * T, y: y * T, hx: x * T, hy: y * T, tx: x * T, ty: y * T, wait: rnd() * 3, left: 0, hen: 1 }));
+const bugs = Array.from({ length: 9 }, (_, i) => ({ x: (8 + rnd() * 32) * T, y: (10 + rnd() * 18) * T, p: i * 2, c: ["#fff", "#ffd84a", "#ffa8c5"][i % 3] }));
+
+// =================== 4. MOVING THE CHARACTER ========================
+const me = { x: 24 * T + 8, y: 20 * T + 12, dir: "down", t: 0, moving: false };
+const seen = new Set(), keys = new Set();
+let route = [], goal = null, near = null;
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const $ = id => document.getElementById(id), box = $("box");
+const blocked = (x, y) => [[-5, -4], [4, -4], [-5, 0], [4, 0]].some(([a, b]) => { const i = Math.floor((x + a) / T), j = Math.floor((y + b) / T); return i < 0 || j < 0 || i >= W || j >= H || solid[at(i, j)]; });
+
+// Finds the shortest walk by spreading out from the start, tile by tile
+function findRoute(tx, ty) {
+  const s = at(Math.floor(me.x / T), Math.floor((me.y - 2) / T)), e = at(tx, ty), from = new Map([[s, -1]]), q = [s];
+  if (solid[e]) return null;
+  for (let h = 0; h < q.length && !from.has(e); h++) { const c = q[h], x = c % W, y = (c - x) / W;
+    for (const [i, j] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) { const n = at(i, j); if (i >= 0 && j >= 0 && i < W && j < H && !solid[n] && !from.has(n)) { from.set(n, c); q.push(n); } } }
+  if (!from.has(e)) return null;
+  const out = []; for (let c = e; c !== s; c = from.get(c)) out.unshift([(c % W) * T + 8, Math.floor(c / W) * T + 12]);
+  return out;
+}
+function visit(p) { const r = findRoute(...p.door); if (r) { route = r; goal = p; if (!r.length) arrive(); } }
+function arrive() { const p = goal; goal = null; me.dir = p.id === "contact" ? "right" : p.id === "skills" ? "left" : "up"; open(p); }
+
+const DIRS = { ArrowUp: "up", w: "up", ArrowDown: "down", s: "down", ArrowLeft: "left", a: "left", ArrowRight: "right", d: "right" };
+const norm = e => e.key.length === 1 ? e.key.toLowerCase() : e.key;
+addEventListener("keydown", e => {
+  if (box.open || e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = norm(e), onButton = document.activeElement?.tagName === "BUTTON";
+  if (DIRS[k]) { keys.add(DIRS[k]); route = []; goal = null; e.preventDefault(); }
+  else if ((k === "e" || (!onButton && (k === "Enter" || k === " "))) && near) { e.preventDefault(); open(near); }
+});
+addEventListener("keyup", e => keys.delete(DIRS[norm(e)]));
+addEventListener("blur", () => keys.clear());
+
+function walk(dt) {
+  let dx = 0, dy = 0; const v = 78 * dt;
+  if (keys.size) { dx = keys.has("right") - keys.has("left"); dy = keys.has("down") - keys.has("up"); if (dx && dy) { dx *= .71; dy *= .71; } dx *= v; dy *= v; }
+  else if (route.length) { const [x, y] = route[0], a = x - me.x, b = y - me.y, d = Math.hypot(a, b), s = v * 1.25;
+    if (d <= s) { me.x = x; me.y = y; route.shift(); if (!route.length && goal) arrive(); me.t += dt; me.moving = route.length > 0; return; } dx = a / d * s; dy = b / d * s; }
+  me.moving = !!(dx || dy); if (!me.moving) { me.t = 0; return; }
+  me.t += dt; me.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up";
+  if (keys.size) { if (!blocked(me.x + dx, me.y)) me.x += dx; if (!blocked(me.x, me.y + dy)) me.y += dy; } else { me.x += dx; me.y += dy; }
+}
+
+// ===================== 5. SHOWING THE CV PAGES ======================
+const el = (tag, text, cls) => { const n = document.createElement(tag); if (text) n.textContent = text; if (cls) n.className = cls; return n; };
+function section(id) {
+  const c = CV[id], s = el("section"); s.append(el("h2", c.title)); if (c.text) s.append(el("p", c.text));
+  for (const i of c.items || []) { s.append(el("h3", i.name), el("p", [i.where, i.when].filter(Boolean).join(", "), "meta")); const u = el("ul"); for (const p of i.points || []) u.append(el("li", p)); s.append(u); }
+  if (c.skills) { const u = el("ul", "", "skills"); for (const k of c.skills) { const li = el("li"); li.append(el("b", k.name), ["", "Learning", "Comfortable", "Strong"][k.level] || ""); u.append(li); } s.append(u); }
+  for (const l of c.links || []) { const p = el("p"), a = el("a", l.name); a.href = l.url; a.target = "_blank"; a.rel = "noopener"; p.append(a); s.append(p); }
+  return s;
+}
+function show(...parts) { keys.clear(); route = []; goal = null; $("page").replaceChildren(...parts); if (!box.open) box.showModal(); box.scrollTop = 0; }
+function open(p) { seen.add(p.id); p.tab.classList.add("seen"); if (seen.size === places.length) $("tip").textContent = "You found the whole CV. Thanks for visiting!"; show(section(p.id)); }
+$("plain").onclick = () => show(...places.map(p => section(p.id)));
+$("prompt").onclick = () => near && open(near);
+box.addEventListener("close", () => $("view").focus({ preventScroll: true }));
+box.addEventListener("click", e => { if (e.target === box) box.close(); });
+$("who").textContent = CV.name; $("role").textContent = CV.role;
+for (const p of places) {
+  p.tab = el("button", CV[p.id].title); p.tab.id = "go-" + p.id; p.tab.onclick = () => visit(p); $("nav").append(p.tab);
+  p.label = el("button", p.name, "label"); p.label.tabIndex = -1; p.label.onclick = () => visit(p); $("labels").append(p.label);
+}
+
+// ===================== 6. DRAWING EVERY FRAME =======================
+const view = $("view"), g = view.getContext("2d"); let zoom = 3, vw = 0, vh = 0, camX = 0, camY = 0;
+function resize() { const w = innerWidth, h = innerHeight; zoom = Math.max(2, Math.min(6, Math.round(Math.max(w / 400, h / 280)))); vw = Math.ceil(w / zoom); vh = Math.ceil(h / zoom); view.width = vw; view.height = vh; view.style.width = vw * zoom + "px"; view.style.height = vh * zoom + "px"; }
+addEventListener("resize", resize);
+view.addEventListener("click", e => {
+  const x = Math.floor((e.offsetX / zoom + camX) / T), y = Math.floor((e.offsetY / zoom + camY) / T);
+  const p = places.find(p => x >= p.x && x < p.x + p.w && y >= p.y - 2 && y < p.y + p.h); if (p) return visit(p);
+  const r = x >= 0 && y >= 0 && x < W && y < H && findRoute(x, y); if (r) { route = r; goal = null; }
+});
+
+function draw(now) {
+  const t = calm.matches ? 0 : now / 1000, clamp = (v, m) => Math.round(Math.max(0, Math.min(m, v)));
+  camX = clamp(me.x - vw / 2, W * T - vw); camY = clamp(me.y - 10 - vh / 2, H * T - vh);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(ground, camX, camY, vw, vh, 0, 0, vw, vh); g.translate(-camX, -camY);
+  // ripples on the pond
+  for (let i = 0; i < 26; i++) { const x = 17 * T + hash(i, 1) * 14 * T, y = 30.4 * T + hash(i, 2) * 3.6 * T, k = Math.sin(t * 1.4 + i * 1.7); if (((x / T - 24.5) / 7) ** 2 + ((y / T - 32.4) / 2.6) ** 2 < 1 && (x < 23 * T || x > 26 * T) && k > 0) R(g, "#c9f0f7", x | 0, y | 0, 3 + k * 5 | 0, 1); }
+  // fountain
+  const fx = 24 * T + 8, fy = 18 * T + 1; oval(g, "#00000030", fx, fy + 4, 27, 16); oval(g, "#5f554b", fx, fy, 25, 16); oval(g, "#d6cbb5", fx, fy - 2, 24, 14); oval(g, "#8c8070", fx, fy - 2, 20, 11); oval(g, "#3f93c9", fx, fy - 1, 19, 10); oval(g, "#66b8e0", fx, fy, 14, 6);
+  R(g, "#5f554b", fx - 5, fy - 18, 10, 18); R(g, "#c9bda6", fx - 4, fy - 18, 8, 17); R(g, "#e8dfcd", fx - 4, fy - 18, 3, 17); oval(g, "#5f554b", fx, fy - 19, 10, 4); oval(g, "#a9e0ee", fx, fy - 20, 8, 2);
+  for (let i = 0; i < 14; i++) { const q = (t * 1.1 + i / 7 + (i > 6 ? .07 : 0)) % 1, s = i % 2 ? 1 : -1; R(g, i % 3 ? "#d9f5fb" : "#8fd3ec", fx + s * (3 + q * (10 + i % 4)) | 0, fy - 24 - Math.sin(q * 3.1) * 5 + q * q * 24 | 0, 2, 3); }
+
+  // Sort by the bottom edge, so things in front are drawn last
+  const list = things.filter(o => o.x < camX + vw && o.x + o.img.width > camX && o.y > camY && o.y - o.img.height < camY + vh);
+  list.push({ me: 1, y: me.y + 1 }, ...hens); list.sort((a, b) => a.y - b.y);
+  for (const o of list) {
+    if (o.me) { oval(g, "#00000038", Math.round(me.x), Math.round(me.y), 6, 2.5); const s = me.moving ? [1, 0, 2, 0][Math.floor(me.t * 8) % 4] : 0; g.drawImage(look[me.dir][s], Math.round(me.x) - 8, Math.round(me.y) - 25); }
+    else if (o.hen) { const peck = o.wait > 0 && Math.sin(t * 5 + o.hx) > .7 ? 1 : 0; oval(g, "#00000030", o.x | 0, o.y | 0, 5, 1.6); g.drawImage(o.left ? henL : henR, (o.x | 0) - 7, (o.y | 0) - 13 + peck); }
+    else { const w = o.img.width, h = o.img.height, hide = me.y < o.y - 3 && me.x > o.x + 3 && me.x < o.x + w - 3 && me.y > o.y - h + 8;
+      if (o.tree) oval(g, "#00000030", o.x + w / 2, o.y, w * .38 | 0, 5); if (hide) g.globalAlpha = .5; g.drawImage(o.img, o.x, o.y - h); g.globalAlpha = 1; }
+  }
+  // chimney smoke and butterflies
+  for (const [x, y] of [[22 * T + 65, 10 * T - 96], [37 * T + 65, 11 * T - 96]]) for (let i = 0; i < 4; i++) { const q = (t * .25 + i / 4) % 1; oval(g, `rgba(255,255,255,${.6 * (1 - q)})`, x + Math.sin(q * 5 + i) * 4 + q * 8 | 0, y - q * 26 | 0, 3 + q * 4 | 0, 3 + q * 3); }
+  for (const b of bugs) { const x = b.x + Math.sin(t * .5 + b.p) * 34 | 0, y = b.y + Math.sin(t * .8 + b.p * 2) * 18 | 0, f = Math.sin(t * 16 + b.p) > 0 ? 2 : 1; R(g, b.c, x - f, y, f, 2); R(g, b.c, x + 1, y, f, 2); R(g, "#3a1c14", x, y, 1, 2); }
+  for (const p of places) p.label.style.transform = `translate(${((p.x + p.w / 2) * T - camX) * zoom}px,${((p.id === "skills" ? p.y - .9 : p.y + p.h) * T - (p.id === "skills" ? 8 : p.top + 8) - camY) * zoom}px) translate(-50%,-50%)`;
+}
+
+let last = 0;
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
+  if (!box.open) {
+    walk(dt);
+    if (!calm.matches) for (const h of hens) { if ((h.wait -= dt) > 0) continue; const a = h.tx - h.x, b = h.ty - h.y, d = Math.hypot(a, b); if (d < 1) { h.wait = 1 + Math.random() * 3; const nx = h.hx + (Math.random() - .5) * 60, ny = h.hy + (Math.random() - .5) * 24; if (!blocked(nx, ny)) { h.tx = nx; h.ty = ny; } } else { h.left = a < 0; h.x += a / d * 16 * dt; h.y += b / d * 16 * dt; } }
+    near = places.find(p => Math.hypot(p.door[0] * T + 8 - me.x, p.door[1] * T + 12 - me.y) < 22) || null;
+    $("prompt").hidden = !near; if (near) { const s = "Read " + CV[near.id].title.toLowerCase() + " (E)"; if ($("prompt").textContent !== s) $("prompt").textContent = s; }
+  }
+  draw(now); requestAnimationFrame(frame);
+}
+function start(d) {
+  if (d && Number.isFinite(d.x) && Number.isFinite(d.y) && !blocked(d.x, d.y)) { me.x = d.x; me.y = d.y; for (const p of places) if (d.seen?.includes(p.id)) { seen.add(p.id); p.tab.classList.add("seen"); } }
+  resize(); requestAnimationFrame(frame);
+}
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({ x: me.x, y: me.y, seen: [...seen] }));
+hot?.ready ? hot.ready(start) : start(hot?.data);
+}
+</script>
+</body>
+</html>
