@@ -307,7 +307,7 @@ const crops = ["#e8483a", "#ffb52e", "#8f5bd0"].map(c => [1, 2, 3].map(l => crop
 // The hero, drawn fresh for each direction and walking step
 function hero(dir, step) {
   return make(16, 26, g => {
-    const o = "#3a1c14", skin = "#f5c79a", shade = "#d99a6c", hair = "#6e3b1e", hi = "#99582c", coat = "#2f8f86", coat2 = "#1f6b66", pants = "#3d4a86", scarf = "#ffc93c";
+    const o = "#3a1c14", skin = "#f5c79a", shade = "#d99a6c", hair = "#6e3b1e", hi = "#99582c", coat = "#c8372d", coat2 = "#962820", pants = "#3d4a86", scarf = "#ffc93c";
     const b = step ? 1 : 0, l = step === 1 ? 2 : 0, r = step === 2 ? 2 : 0, side = dir === "left" || dir === "right";
     R(g, o, 4, 19, 4, 6 - l); R(g, pants, 5, 19, 3, 4 - l); R(g, "#7a431f", 5, 23 - l, 3, 2);
     R(g, o, 8, 19, 4, 6 - r); R(g, pants, 8, 19, 3, 4 - r); R(g, "#7a431f", 8, 23 - r, 3, 2);
