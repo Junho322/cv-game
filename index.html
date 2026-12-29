@@ -50,7 +50,7 @@ dialog form button{margin-top:9px}
 <body>
 <div id="game"><canvas id="view" tabindex="0" aria-label="Village map. Use the place buttons to visit each part of the CV."></canvas><div id="labels"></div></div>
 <header>
-  <div class="wood"><h1 id="who"></h1><p id="role"></p><p id="tip">Tap a place, or use the arrow keys.</p></div>
+  <div class="wood"><h1 id="who"></h1><p id="role"></p><p id="tip">Tap a place, or use the arrow keys.</p><p id="count"></p></div>
   <button id="plain">Plain CV</button>
 </header>
 <button id="prompt" hidden></button>
@@ -135,6 +135,15 @@ const CV = {
       { name: "linkedin.com/in/jun-ho-oh", url: "https://www.linkedin.com/in/jun-ho-oh/" },
     ],
   },
+
+  // One fact for each star. Keep exactly 5.
+  funFacts: [
+    "I started my own clothing brand because I couldn't find the style of clothes I wanted.",
+    "I used to listen to heavy rock back in elementary school.",
+    "Sports are my therapy.",
+    "I initially learned software development to create and publish my own game.",
+    "In my friend group, I'm the one who always jokes around and laughs my way through difficult situations.",
+  ],
 };
 </script>
 
@@ -325,6 +334,12 @@ const flip = c => make(c.width, c.height, g => { g.translate(c.width, 0); g.scal
 const look = {}; for (const d of ["up", "down", "right"]) look[d] = [0, 1, 2].map(s => hero(d, s)); look.left = look.right.map(flip);
 const henR = make(14, 13, g => { R(g, "#5a3a28", 1, 3, 11, 8); R(g, "#fff6df", 2, 4, 8, 6); R(g, "#5a3a28", 7, 0, 6, 8); R(g, "#fff6df", 8, 1, 4, 6); R(g, "#e2cfa8", 3, 8, 6, 2); R(g, "#d9483b", 8, 0, 3, 1); R(g, "#d9483b", 11, 5, 1, 2); R(g, "#ffb52e", 12, 3, 2, 2); R(g, "#3a1c14", 10, 2, 1, 2); R(g, "#e08a1f", 4, 11, 1, 2); R(g, "#e08a1f", 7, 11, 1, 2); }), henL = flip(henR);
 
+const starArt = make(13, 13, g => {
+  const rows = [[6, 1], [6, 1], [5, 3], [5, 3], [0, 13], [1, 11], [2, 9], [3, 7], [3, 7], [2, 9], [2, 3], [8, 3]];
+  const put = (c, dx, dy) => rows.forEach(([x, w], i) => R(g, c, x + dx, Math.min(i, 10) + dy, w, 1));
+  put("#8a4a12", 0, 1); put("#ffc93c", 0, 0); R(g, "#fff3b0", 6, 2, 1, 3); R(g, "#fff3b0", 3, 5, 3, 1);
+});
+
 // ==================== 3. PUT THINGS IN THE WORLD ====================
 const things = []; // each has a picture, a left x, and a bottom y
 const put = (img, x, y, extra) => things.push({ img, x: Math.round(x), y: Math.round(y), ...extra });
@@ -344,6 +359,8 @@ for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
 }
 const hens = [[29, 23], [35, 28.6], [18, 21.5]].map(([x, y]) => ({ x: x * T, y: y * T, hx: x * T, hy: y * T, tx: x * T, ty: y * T, wait: rnd() * 3, left: 0, hen: 1 }));
 const bugs = Array.from({ length: 9 }, (_, i) => ({ x: (8 + rnd() * 32) * T, y: (10 + rnd() * 18) * T, p: i * 2, c: ["#fff", "#ffd84a", "#ffa8c5"][i % 3] }));
+// The stars: the map square of each one, in the same order as CV.funFacts
+const stars = [[27, 13], [12, 16], [36, 15], [18, 27], [24, 31]].map(([x, y], i) => ({ star: 1, x: x * T + 8, y: y * T + 12, fact: CV.funFacts[i], found: false }));
 
 // =================== 4. MOVING THE CHARACTER ========================
 const me = { x: 24 * T + 8, y: 20 * T + 12, dir: "down", t: 0, moving: false };
@@ -372,7 +389,7 @@ addEventListener("keydown", e => {
   if (box.open || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = norm(e), onButton = document.activeElement?.tagName === "BUTTON";
   if (DIRS[k]) { keys.add(DIRS[k]); route = []; goal = null; e.preventDefault(); }
-  else if ((k === "e" || (!onButton && (k === "Enter" || k === " "))) && near) { e.preventDefault(); open(near); }
+  else if ((k === "e" || (!onButton && (k === "Enter" || k === " "))) && near) { e.preventDefault(); use(near); }
 });
 addEventListener("keyup", e => keys.delete(DIRS[norm(e)]));
 addEventListener("blur", () => keys.clear());
@@ -398,8 +415,12 @@ function section(id) {
 }
 function show(...parts) { keys.clear(); route = []; goal = null; $("page").replaceChildren(...parts); if (!box.open) box.showModal(); box.scrollTop = 0; }
 function open(p) { seen.add(p.id); p.tab.classList.add("seen"); if (seen.size === places.length) $("tip").textContent = "You found the whole CV. Thanks for visiting!"; show(section(p.id)); }
+function countStars() { $("count").textContent = "Stars: " + stars.filter(s => s.found).length + "/" + stars.length; }
+function collect(s) { s.found = true; countStars(); const p = el("section"); p.append(el("h2", "Fun fact"), el("p", s.fact)); show(p); }
+function use(n) { n.star ? collect(n) : open(n); } // what E does: pick up a star, or read a place
+countStars();
 $("plain").onclick = () => show(...places.map(p => section(p.id)));
-$("prompt").onclick = () => near && open(near);
+$("prompt").onclick = () => near && use(near);
 box.addEventListener("close", () => $("view").focus({ preventScroll: true }));
 box.addEventListener("click", e => { if (e.target === box) box.close(); });
 $("who").textContent = CV.name; $("role").textContent = CV.role;
@@ -431,9 +452,10 @@ function draw(now) {
 
   // Sort by the bottom edge, so things in front are drawn last
   const list = things.filter(o => o.x < camX + vw && o.x + o.img.width > camX && o.y > camY && o.y - o.img.height < camY + vh);
-  list.push({ me: 1, y: me.y + 1 }, ...hens); list.sort((a, b) => a.y - b.y);
+  list.push({ me: 1, y: me.y + 1 }, ...hens, ...stars.filter(s => !s.found)); list.sort((a, b) => a.y - b.y);
   for (const o of list) {
     if (o.me) { oval(g, "#00000038", Math.round(me.x), Math.round(me.y), 6, 2.5); const s = me.moving ? [1, 0, 2, 0][Math.floor(me.t * 8) % 4] : 0; g.drawImage(look[me.dir][s], Math.round(me.x) - 8, Math.round(me.y) - 25); }
+    else if (o.star) { const k = Math.sin(t * 3 + o.x); oval(g, "#00000030", o.x, o.y, 5, 2); g.drawImage(starArt, o.x - 6, o.y - 14 + Math.round(k)); if (k > .6) { R(g, "#ffffff", o.x + 5, o.y - 16, 1, 3); R(g, "#ffffff", o.x + 4, o.y - 15, 3, 1); } }
     else if (o.hen) { const peck = o.wait > 0 && Math.sin(t * 5 + o.hx) > .7 ? 1 : 0; oval(g, "#00000030", o.x | 0, o.y | 0, 5, 1.6); g.drawImage(o.left ? henL : henR, (o.x | 0) - 7, (o.y | 0) - 13 + peck); }
     else { const w = o.img.width, h = o.img.height, hide = me.y < o.y - 3 && me.x > o.x + 3 && me.x < o.x + w - 3 && me.y > o.y - h + 8;
       if (o.tree) oval(g, "#00000030", o.x + w / 2, o.y, w * .38 | 0, 5); if (hide) g.globalAlpha = .5; g.drawImage(o.img, o.x, o.y - h); g.globalAlpha = 1; }
@@ -450,8 +472,8 @@ function frame(now) {
   if (!box.open) {
     walk(dt);
     if (!calm.matches) for (const h of hens) { if ((h.wait -= dt) > 0) continue; const a = h.tx - h.x, b = h.ty - h.y, d = Math.hypot(a, b); if (d < 1) { h.wait = 1 + Math.random() * 3; const nx = h.hx + (Math.random() - .5) * 60, ny = h.hy + (Math.random() - .5) * 24; if (!blocked(nx, ny)) { h.tx = nx; h.ty = ny; } } else { h.left = a < 0; h.x += a / d * 16 * dt; h.y += b / d * 16 * dt; } }
-    near = places.find(p => Math.hypot(p.door[0] * T + 8 - me.x, p.door[1] * T + 12 - me.y) < 22) || null;
-    $("prompt").hidden = !near; if (near) { const s = "Read " + CV[near.id].title.toLowerCase() + " (E)"; if ($("prompt").textContent !== s) $("prompt").textContent = s; }
+    near = places.find(p => Math.hypot(p.door[0] * T + 8 - me.x, p.door[1] * T + 12 - me.y) < 22) || stars.find(s => !s.found && Math.hypot(s.x - me.x, s.y - me.y) < 22) || null;
+    $("prompt").hidden = !near; if (near) { const s = near.star ? "Pick up star (E)" : "Read " + CV[near.id].title.toLowerCase() + " (E)"; if ($("prompt").textContent !== s) $("prompt").textContent = s; }
   }
   draw(now); requestAnimationFrame(frame);
 }
