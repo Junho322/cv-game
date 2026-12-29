@@ -1,0 +1,6 @@
+# Downloaded tools (get them back with: npm install)
+node_modules/
+
+# Files Playwright makes when the tests run
+test-results/
+playwright-report/
